@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎉 随机抽取四位寝室号（抽取后放回）</title>
+    <style>
+        /*
+        =======================================
+        CSS 样式 (简洁美观风格)
+        =======================================
+        */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6; /* 浅灰色背景 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #ffffff; /* 白色卡片背景 */
+            padding: 40px 50px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 700px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #007bff; /* 蓝色标题 */
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        /* 抽取结果展示样式：新的多号码展示区 */
+        .result-area {
+            margin: 30px 0;
+        }
+        
+        #currentBatch {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px; /* 号码之间的间距 */
+        }
+        
+        .room-item {
+            font-size: 3em; /* 稍微缩小字体以容纳四个号码 */
+            font-weight: bold;
+            color: #28a745; /* 绿色突出 */
+            padding: 15px 20px;
+            border: 3px solid #28a745;
+            border-radius: 8px;
+            min-width: 100px;
+            text-align: center;
+            transition: all 0.3s ease;
+            opacity: 0; /* 初始隐藏，用于动画 */
+        }
+
+        /* 抽取按钮样式 */
+        #drawButton {
+            background-color: #007bff; /* 蓝色按钮 */
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2em;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+            margin-top: 20px;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        #drawButton:hover {
+            background-color: #0056b3;
+        }
+
+        #drawButton:active {
+            transform: scale(0.98);
+        }
+
+        .note-info {
+            color: #ff9900; /* 橙色提示 */
+            margin-top: 15px;
+            font-size: 1em;
+            font-weight: 600;
+        }
+
+        hr {
+            border: 0;
+            border-top: 1px dashed #cccccc;
+            margin: 30px 0;
+        }
+
+        /* 记录列表样式 */
+        h2 {
+            color: #343a40;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+        }
+
+        #drawnList {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+        }
+
+        #drawnList li {
+            background-color: #e9ecef; /* 列表项背景 */
+            color: #495057;
+            padding: 10px 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            font-weight: 500;
+            font-size: 1.1em;
+            /* 样式化批次记录 */
+            display: flex;
+            justify-content: space-between;
+        }
+        .batch-numbers {
+            font-weight: bold;
+            color: #007bff;
+        }
+
+        /* 抽取动画 - 单个号码淡入 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .room-item.animate-in {
+            opacity: 1;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎉 寝室号抽取 🎉</h1>
+
+        <div class="result-area">
+            <p>本轮抽取结果：</p>
+            <div id="currentBatch">
+                <div class="room-item" style="opacity: 1; border: 3px dashed #ccc; color: #6c757d; font-size: 1.5em;">点击抽取</div>
+            </div>
+        </div>
+
+        <button id="drawButton" onclick="drawBatch()">抽取下一批次 (4 个号码)</button>
+
+        <hr>
+
+        <h2>历史抽取记录</h2>
+        <div class="record-container">
+            <ul id="drawnList">
+                </ul>
+        </div>
+    </div>
+
+    <script>
+        /*
+        =======================================
+        JavaScript 逻辑
+        =======================================
+        */
+        // 完整的寝室号列表 (抽取后需要放回，所以这是一个常量)
+        const ALL_ROOMS = ["416", "624", "625", "227", "229", "230", "232", "419", "422"];
+        const DRAW_COUNT = 4; // 一次性抽取的数量
+
+        const currentBatchElement = document.getElementById('currentBatch');
+        const drawnListElement = document.getElementById('drawnList');
+        
+        let batchCounter = 0; // 记录抽取批次的序号
+
+        /**
+         * 核心函数：一次性抽取指定数量的不重复号码
+         */
+        function drawBatch() {
+            // 每次抽取都从 ALL_ROOMS 的副本开始 (实现“抽取后放回”)
+            let workingRooms = [...ALL_ROOMS];
+            const resultBatch = [];
+
+            // 循环抽取指定的数量
+            for (let i = 0; i < DRAW_COUNT; i++) {
+                if (workingRooms.length === 0) {
+                    // 如果可用号码少于抽取数量，则停止
+                    break;
+                }
+                
+                // 1. 随机抽取
+                const randomIndex = Math.floor(Math.random() * workingRooms.length);
+                const drawnRoom = workingRooms[randomIndex];
+
+                // 2. 将抽取出的号码从当前工作列表中移除 (保证批次内部不重复)
+                workingRooms.splice(randomIndex, 1);
+                
+                resultBatch.push(drawnRoom);
+            }
+
+            // 3. 更新批次序号和记录
+            batchCounter++;
+            
+            // 4. 更新界面展示
+            updateCurrentDisplay(resultBatch);
+            
+            // 5. 更新历史记录
+            updateDrawnList(resultBatch);
+        }
+
+        /**
+         * 更新页面中央的当前抽取结果
+         */
+        function updateCurrentDisplay(batch) {
+            currentBatchElement.innerHTML = ''; // 清空旧的显示内容
+
+            batch.forEach((room, index) => {
+                const item = document.createElement('div');
+                item.className = 'room-item';
+                item.textContent = room;
+                
+                // 添加动画效果，并设置延迟，让号码依次显示
+                setTimeout(() => {
+                    item.classList.add('animate-in');
+                }, index * 100); // 100毫秒间隔依次显示
+                
+                currentBatchElement.appendChild(item);
+            });
+        }
+
+        /**
+         * 更新历史抽取记录列表
+         */
+        function updateDrawnList(batch) {
+            const listItem = document.createElement('li');
+            
+            // 格式化批次号码为字符串
+            const batchNumbersText = batch.join('、');
+            
+            listItem.innerHTML = `
+                <span>第 <b>${batchCounter}</b> 批次：</span>
+                <span class="batch-numbers">${batchNumbersText}</span>
+            `;
+            
+            // 将最新的抽取结果添加到列表最前面
+            drawnListElement.prepend(listItem); 
+        }
+
+        // 页面加载时初始化，确保初始提示框在第一个“room-item”中显示
+        window.onload = function() {
+             currentBatchElement.innerHTML = `
+                <div class="room-item" style="opacity: 1; border: 3px dashed #ccc; color: #6c757d; font-size: 1.5em; width: 90%;">点击抽取按钮开始</div>
+            `;
+        }
+    </script>
+</body>
+</html>
